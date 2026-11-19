@@ -6,6 +6,8 @@ The generated client is the main thing you use day to day: it gives you typed fu
 
 ## Packages
 
+Requires Flutter 3.50.0 or later with Dart 3.14.0 or later. Native platform minimums are Android API 24, iOS 15, and macOS 12; Android builds require Java 17.
+
 Most apps use two packages together:
 
 ```bash

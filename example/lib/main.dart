@@ -1,6 +1,6 @@
 import 'package:api/src/convex/client.dart';
 import 'package:api/src/convex/functions/primitive_returns/anyReturn.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();

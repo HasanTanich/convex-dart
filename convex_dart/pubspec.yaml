@@ -4,20 +4,21 @@ version: 0.7.0-dev.1
 repository: https://github.com/dickermoshe/convex-dart/tree/master/convex_dart
 
 environment:
-  sdk: ^3.8.1
-  flutter: ">=3.3.0"
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
-  collection: ^1.19.0
-  fast_immutable_collections: ^11.0.0
+  collection: ^1.19.1
+  fast_immutable_collections: ^12.0.1
+  # Keep in sync with rust/Cargo.toml and the generated bridge code.
   flutter_rust_bridge: 2.12.0
-  freezed_annotation: ^3.0.0
-  meta: ^1.0.0
-  async: ^2.0.0
+  freezed_annotation: ^3.1.0
+  meta: ^1.19.0
+  async: ^2.13.1
   rxdart: ^0.28.0
-  synchronized: ^3.4.0
+  synchronized: ^3.6.1+1
   locked_async: ^0.1.1
 
 dev_dependencies:
@@ -25,12 +26,12 @@ dev_dependencies:
     sdk: flutter
   integration_test:
     sdk: flutter
-  build_runner: ^2.7.0
-  ffi: ^2.1.4
+  build_runner: ^2.17.1
+  ffi: ^2.2.0
   flutter_lints: ^6.0.0
-  freezed: ^3.2.0
-  watcher: ^1.1.4
-  config: ^0.8.0
+  freezed: ^4.0.3
+  watcher: ^1.2.1
+  config: ^0.10.0
 
 flutter:
   plugin:

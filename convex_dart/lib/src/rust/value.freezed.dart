@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'value.dart';
@@ -9,6 +9,7 @@ part of 'value.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -20,7 +21,7 @@ mixin _$Value {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Value);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Value);
 }
 
 
@@ -29,7 +30,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'Value()';
+    return 'Value()';
 }
 
 
@@ -221,7 +222,7 @@ class Value_Null extends Value {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Value_Null);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Value_Null);
 }
 
 
@@ -230,7 +231,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'Value.null_()';
+    return 'Value.null_()';
 }
 
 
@@ -258,16 +259,18 @@ $Value_Int64CopyWith<Value_Int64> get copyWith => _$Value_Int64CopyWithImpl<Valu
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Value_Int64&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Value_Int64&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'Value.int64(field0: $field0)';
+    return 'Value.int64(field0: $field0)';
 }
 
 
@@ -324,16 +327,18 @@ $Value_Float64CopyWith<Value_Float64> get copyWith => _$Value_Float64CopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Value_Float64&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Value_Float64&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'Value.float64(field0: $field0)';
+    return 'Value.float64(field0: $field0)';
 }
 
 
@@ -390,16 +395,18 @@ $Value_BooleanCopyWith<Value_Boolean> get copyWith => _$Value_BooleanCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Value_Boolean&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Value_Boolean&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'Value.boolean(field0: $field0)';
+    return 'Value.boolean(field0: $field0)';
 }
 
 
@@ -456,16 +463,18 @@ $Value_StringCopyWith<Value_String> get copyWith => _$Value_StringCopyWithImpl<V
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Value_String&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Value_String&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'Value.string(field0: $field0)';
+    return 'Value.string(field0: $field0)';
 }
 
 
@@ -522,16 +531,18 @@ $Value_BytesCopyWith<Value_Bytes> get copyWith => _$Value_BytesCopyWithImpl<Valu
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Value_Bytes&&const DeepCollectionEquality().equals(other.field0, field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Value_Bytes&&const DeepCollectionEquality().equals(other.field0, field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(field0));
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(field0));
+}
 
 @override
 String toString() {
-  return 'Value.bytes(field0: $field0)';
+    return 'Value.bytes(field0: $field0)';
 }
 
 
@@ -573,7 +584,7 @@ as Uint8List,
 
 
 class Value_Array extends Value {
-  const Value_Array(final  List<Value> field0): _field0 = field0,super._();
+  const Value_Array( List<Value> field0): _field0 = field0,super._();
   
 
  final  List<Value> _field0;
@@ -594,16 +605,18 @@ $Value_ArrayCopyWith<Value_Array> get copyWith => _$Value_ArrayCopyWithImpl<Valu
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Value_Array&&const DeepCollectionEquality().equals(other._field0, _field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Value_Array&&const DeepCollectionEquality().equals(other.field0, _field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_field0));
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_field0));
+}
 
 @override
 String toString() {
-  return 'Value.array(field0: $field0)';
+    return 'Value.array(field0: $field0)';
 }
 
 
@@ -660,16 +673,18 @@ $Value_ObjectCopyWith<Value_Object> get copyWith => _$Value_ObjectCopyWithImpl<V
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Value_Object&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Value_Object&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'Value.object(field0: $field0)';
+    return 'Value.object(field0: $field0)';
 }
 
 

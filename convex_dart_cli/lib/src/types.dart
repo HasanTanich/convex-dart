@@ -977,7 +977,7 @@ class _WrapperUnion extends _BaseUnion {
 }
 
 // A union of literals, we will use an enhanced enum for this
-class _LiteralsUnion extends _BaseUnion with EquatableMixin {
+class _LiteralsUnion extends _BaseUnion with Equatable {
   final Set<JsLiteral> literals;
   _LiteralsUnion({required super.nullable, required this.literals});
 

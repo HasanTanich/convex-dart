@@ -133,13 +133,9 @@ class CargoKitPlugin implements Plugin<Project> {
             def jniLibs = project.android.sourceSets.maybeCreate(buildType).jniLibs;
             jniLibs.srcDir(new File(cargoOutputDir))
 
+            // Match Flutter's selected architectures in every build mode, without
+            // adding unsupported 32-bit x86 or duplicate emulator architectures.
             def platforms = com.flutter.gradle.FlutterPluginUtils.getTargetPlatforms(project).collect()
-
-            // Same thing addFlutterDependencies does in flutter.gradle
-            if (buildType == "debug") {
-                platforms.add("android-x86")
-                platforms.add("android-x64")
-            }
 
             // The task name depends on plugin properties, which are not available
             // at this point

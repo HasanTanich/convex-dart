@@ -6,6 +6,8 @@ It includes a small Convex backend, the generated Dart client, a minimal Flutter
 
 ## Setup
 
+Use Flutter 3.50.0 with Dart 3.14.0, as pinned in the repository's [`.fvmrc`](../.fvmrc). See the [workspace setup](../README.md#development-setup) for SDK selection.
+
 Run these from `example/`:
 
 ```bash

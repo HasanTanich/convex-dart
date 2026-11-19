@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'dart.dart';
@@ -9,6 +9,7 @@ part of 'dart.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -20,7 +21,7 @@ mixin _$AuthenticationToken {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthenticationToken);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthenticationToken);
 }
 
 
@@ -29,7 +30,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'AuthenticationToken()';
+    return 'AuthenticationToken()';
 }
 
 
@@ -197,16 +198,18 @@ $AuthenticationToken_AdminCopyWith<AuthenticationToken_Admin> get copyWith => _$
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthenticationToken_Admin&&(identical(other.field0, field0) || other.field0 == field0)&&(identical(other.field1, field1) || other.field1 == field1));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthenticationToken_Admin&&(identical(other.field0, field0) || other.field0 == field0)&&(identical(other.field1, field1) || other.field1 == field1));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0,field1);
+int get hashCode {
+    return Object.hash(runtimeType,field0,field1);
+}
 
 @override
 String toString() {
-  return 'AuthenticationToken.admin(field0: $field0, field1: $field1)';
+    return 'AuthenticationToken.admin(field0: $field0, field1: $field1)';
 }
 
 
@@ -264,16 +267,18 @@ $AuthenticationToken_UserCopyWith<AuthenticationToken_User> get copyWith => _$Au
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthenticationToken_User&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthenticationToken_User&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'AuthenticationToken.user(field0: $field0)';
+    return 'AuthenticationToken.user(field0: $field0)';
 }
 
 
@@ -325,7 +330,7 @@ class AuthenticationToken_None extends AuthenticationToken {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthenticationToken_None);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthenticationToken_None);
 }
 
 
@@ -334,7 +339,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'AuthenticationToken.none()';
+    return 'AuthenticationToken.none()';
 }
 
 
@@ -352,7 +357,7 @@ mixin _$ClientError {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ClientError);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ClientError);
 }
 
 
@@ -361,7 +366,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'ClientError()';
+    return 'ClientError()';
 }
 
 
@@ -529,16 +534,18 @@ $ClientError_InternalErrorCopyWith<ClientError_InternalError> get copyWith => _$
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ClientError_InternalError&&(identical(other.msg, msg) || other.msg == msg));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ClientError_InternalError&&(identical(other.msg, msg) || other.msg == msg));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,msg);
+int get hashCode {
+    return Object.hash(runtimeType,msg);
+}
 
 @override
 String toString() {
-  return 'ClientError.internalError(msg: $msg)';
+    return 'ClientError.internalError(msg: $msg)';
 }
 
 
@@ -596,16 +603,18 @@ $ClientError_ConvexErrorCopyWith<ClientError_ConvexError> get copyWith => _$Clie
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ClientError_ConvexError&&(identical(other.err, err) || other.err == err));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ClientError_ConvexError&&(identical(other.err, err) || other.err == err));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,err);
+int get hashCode {
+    return Object.hash(runtimeType,err);
+}
 
 @override
 String toString() {
-  return 'ClientError.convexError(err: $err)';
+    return 'ClientError.convexError(err: $err)';
 }
 
 
@@ -663,16 +672,18 @@ $ClientError_ServerErrorCopyWith<ClientError_ServerError> get copyWith => _$Clie
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ClientError_ServerError&&(identical(other.msg, msg) || other.msg == msg));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ClientError_ServerError&&(identical(other.msg, msg) || other.msg == msg));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,msg);
+int get hashCode {
+    return Object.hash(runtimeType,msg);
+}
 
 @override
 String toString() {
-  return 'ClientError.serverError(msg: $msg)';
+    return 'ClientError.serverError(msg: $msg)';
 }
 
 

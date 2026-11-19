@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'query_result.dart';
@@ -9,6 +9,7 @@ part of 'query_result.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -20,16 +21,21 @@ mixin _$FunctionResult {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FunctionResult&&const DeepCollectionEquality().equals(other.field0, field0));
+  final _this = this as FunctionResult;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FunctionResult&&const DeepCollectionEquality().equals(other.field0, _this.field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(field0));
+int get hashCode {
+  final _this = this as FunctionResult;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.field0));
+}
 
 @override
 String toString() {
-  return 'FunctionResult(field0: $field0)';
+  final _this = this as FunctionResult;
+  return 'FunctionResult(field0: ${_this.field0})';
 }
 
 
@@ -196,16 +202,18 @@ $FunctionResult_ValueCopyWith<FunctionResult_Value> get copyWith => _$FunctionRe
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FunctionResult_Value&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FunctionResult_Value&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'FunctionResult.value(field0: $field0)';
+    return 'FunctionResult.value(field0: $field0)';
 }
 
 
@@ -271,16 +279,18 @@ $FunctionResult_ErrorMessageCopyWith<FunctionResult_ErrorMessage> get copyWith =
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FunctionResult_ErrorMessage&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FunctionResult_ErrorMessage&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'FunctionResult.errorMessage(field0: $field0)';
+    return 'FunctionResult.errorMessage(field0: $field0)';
 }
 
 
@@ -337,16 +347,18 @@ $FunctionResult_ConvexErrorCopyWith<FunctionResult_ConvexError> get copyWith => 
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FunctionResult_ConvexError&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FunctionResult_ConvexError&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'FunctionResult.convexError(field0: $field0)';
+    return 'FunctionResult.convexError(field0: $field0)';
 }
 
 

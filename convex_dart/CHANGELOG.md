@@ -1,5 +1,7 @@
 ## 0.7.0-dev.1
 
+- Require Flutter 3.50.0 / Dart 3.14.0 and update workspace dependencies and code generation.
+- Update native platform minimums to Android API 24, iOS 15, and macOS 12; Android builds use Java 17 and AGP 9.
 - Add a logging option so that internal Convex logs will be logged to the platform-specific output.
 - Add a callback to monitor the WebSocket state. 
 - Generator files now use deterministic variable names. Regenerating won't trigger massive diffs.

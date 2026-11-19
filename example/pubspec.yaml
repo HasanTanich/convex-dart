@@ -2,14 +2,15 @@ name: api
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.9.0
-  flutter: ">=1.17.0"
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
   convex_dart:
-  fast_immutable_collections: ^11.1.0
+  fast_immutable_collections: ^12.0.1
+  material_ui: ^1.11.1
 
 dev_dependencies:
   flutter_test:

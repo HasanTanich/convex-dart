@@ -2,7 +2,8 @@ name: convex_dart_workspace
 publish_to: none
 
 environment:
-  sdk: ^3.8.0
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 workspace:
   - convex_dart
@@ -10,4 +11,4 @@ workspace:
   - example
 
 dev_dependencies:
-  melos: ^7.1.1
+  melos: ^8.10.1
