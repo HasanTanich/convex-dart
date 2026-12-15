@@ -1,17 +1,31 @@
-// ignore_for_file: constant_identifier_names
+import 'dart:convert';
 
-import 'package:dart_mappable/dart_mappable.dart';
-import 'package:equatable/equatable.dart';
-import 'package:recase/recase.dart';
-import 'package:path/path.dart' as path;
 import 'package:collection/collection.dart';
+import 'package:dart_mappable/dart_mappable.dart';
 import 'package:dart_style/dart_style.dart';
+import 'package:equatable/equatable.dart';
+import 'package:path/path.dart' as path;
+import 'package:recase/recase.dart';
+
 part 'types.mapper.dart';
 
 final deepEqual = DeepCollectionEquality.unordered();
 final formatter = DartFormatter(
   languageVersion: DartFormatter.latestLanguageVersion,
 );
+
+const _generatedCodeImport =
+    "import 'package:convex_dart/convex_dart_for_generated_code.dart';";
+
+String _dartString(String value) => jsonEncode(value).replaceAll(r'$', r'\$');
+
+String _fileSegment(String name) {
+  final segment = name.snakeCase.replaceAll(RegExp(r'[^a-z0-9_]+'), '_');
+  if (!RegExp(r'[a-z0-9]').hasMatch(segment)) {
+    throw FormatException('Cannot generate a Dart filename for $name');
+  }
+  return segment;
+}
 
 class ClientBuildContext {
   final Map<String, String> outputs = {};
@@ -27,6 +41,8 @@ class FunctionBuildContext {
   final StringBuffer functionBuffer = StringBuffer();
   final StringBuffer typedefBuffer = StringBuffer();
   final TempNameAllocator tempNames = TempNameAllocator();
+  final Set<String> tables = {};
+  bool usesLiterals = false;
 
   final ClientBuildContext clientContext;
   FunctionBuildContext(this.clientContext);
@@ -40,7 +56,7 @@ class TempNameAllocator {
   int _next = 0;
 
   String next() {
-    return "_v${_next++}";
+    return "value${_next++}";
   }
 
   void reset() {
@@ -56,11 +72,11 @@ class BuiltFunctionSpec {
   BuiltFunctionSpec({required this.index, required this.function});
 
   /// The parts of the path to the function
-  List<String> get parts => function.pathParts;
+  List<String> get parts => function.moduleParts;
 
   /// Relative path to the function from the root of the generated files
-  String get importPath => "./functions/${function.pathParts.join("/")}";
-  String get prefix => (function.functionName + index.toString()).camelCase;
+  String get importPath => "functions/${function.pathParts.join("/")}";
+  String get prefix => 'fn_${_fileSegment(function.functionName)}_$index';
   // The names of the function that are in this file
   List<String> get functionNames => [
     function.functionName,
@@ -87,11 +103,10 @@ class FunctionsSpec with FunctionsSpecMappable {
     // Create the functions
     for (final (index, function)
         in functions.whereType<FunctionSpec>().indexed) {
+      if (function.visibility.kind == VisibilityType.internal) {
+        continue;
+      }
       try {
-        // Skip internal functions
-        if (function.visibility.kind == VisibilityType.internal) {
-          continue;
-        }
         // Build the function
         final functionContext = FunctionBuildContext(context);
         function.build(functionContext, publicSerialize: publicSerialize);
@@ -102,28 +117,27 @@ class FunctionsSpec with FunctionsSpecMappable {
             "\n${functionContext.typedefBuffer}";
         // Add the code to the context
         final filePath = path.joinAll(["functions", ...function.pathParts]);
+        if (context.outputs.containsKey(filePath)) {
+          throw StateError('Multiple functions generate $filePath');
+        }
         context.outputs[filePath] = code;
 
         validFunctionSpecs.add(
           BuiltFunctionSpec(index: index, function: function),
         );
-      } catch (e, stackTrace) {
-        print(
-          "ERROR: Failed to build function ${function.convexFunctionIdentifier}\n"
-          "  Function Type: ${function.functionType}\n"
-          "  Visibility: ${function.visibility.kind.name}\n"
-          "  Error: $e\n"
-          "  Stack Trace: $stackTrace\n"
-          "\nTroubleshooting:\n"
-          "  1. Check the function signature and return type\n"
-          "  2. Ensure all types are supported by the Dart client\n"
-          "  3. Verify the function exports are correct\n"
-          "  4. Consider simplifying complex union types",
+      } catch (error, stackTrace) {
+        Error.throwWithStackTrace(
+          StateError(
+            'Failed to generate ${function.convexFunctionIdentifier}: $error',
+          ),
+          stackTrace,
         );
       }
     }
 
-    final httpFunctions = functions.whereType<HttpFunctionSpec>();
+    final httpFunctions = functions.whereType<HttpFunctionSpec>().where(
+      (function) => function.method != HttpMethod.OPTIONS,
+    );
 
     // Create the client.dart file
     buildClient(context, httpFunctions, validFunctionSpecs);
@@ -132,62 +146,33 @@ class FunctionsSpec with FunctionsSpecMappable {
     // Create the literals.dart file
     _buildLiterals(context);
     // Format the code
-    int formattedCount = 0;
-    int formatFailedCount = 0;
     for (final entry in context.outputs.entries) {
-      try {
-        context.outputs[entry.key] = formatter.format(entry.value);
-        formattedCount++;
-      } catch (e) {
-        formatFailedCount++;
-        print(
-          "WARNING: Failed to format generated file ${entry.key}\n"
-          "  Error: $e\n"
-          "  The file will still be generated but may not be properly formatted.\n"
-          "  You can manually format it using 'dart format' after generation.",
-        );
-      }
-    }
-
-    if (formatFailedCount > 0) {
-      print(
-        "Code formatting summary: $formattedCount files formatted successfully, "
-        "$formatFailedCount files failed formatting but were still generated.",
+      context.outputs[entry.key] = formatter.format(
+        entry.value,
+        uri: entry.key,
       );
     }
   }
 
   void _buildSchema(ClientBuildContext context) {
-    final schemaBuffer = StringBuffer("""
-// ignore_for_file: type=lint, unused_import, unnecessary_question_mark, dead_code
-// ignore_for_file: unused_element, unnecessary_cast, override_on_non_overriding_member
-// ignore_for_file: strict_raw_type, inference_failure_on_untyped_parameter, invalid_use_of_internal_member
-import "dart:typed_data";
-import 'dart:async';
-import "package:convex_dart/src/convex_dart_for_generated_code.dart";
-""");
-    for (final tableName in context.tables) {
-      schemaBuffer.writeln("""
-class ${tableName.pascalCase}Id  implements TableId {
-  @override
-  final String name;
-  static const String tableName = "$tableName";
-  const ${tableName.pascalCase}Id(this.name);
-  @override
-  bool operator ==(Object other) {
-    if (other is ${tableName.pascalCase}Id) {
-      return name == other.name;
+    final schemaBuffer = StringBuffer();
+    if (context.tables.isNotEmpty) {
+      schemaBuffer.writeln(_generatedCodeImport);
     }
-    return false;
-  }
+    for (final tableName in context.tables) {
+      final typeName = '${tableName.pascalCase}Id';
+      schemaBuffer.writeln("""
+class const $typeName(@override final String name) implements TableId {
+  static const String tableName = ${_dartString(tableName)};
+
+  @override
+  bool operator ==(Object other) => other is $typeName && name == other.name;
 
   @override
   int get hashCode => name.hashCode;
 
   @override
-  String toString() {
-    return name;
-  }
+  String toString() => name;
 }
 """);
     }
@@ -199,24 +184,21 @@ class ${tableName.pascalCase}Id  implements TableId {
     Iterable<HttpFunctionSpec> httpFunctions,
     Iterable<BuiltFunctionSpec> builtFunctionSpecs,
   ) {
-    final httpFunctionsBuffer = StringBuffer();
-    for (final httpFunction in httpFunctions) {
-      try {
-        httpFunctionsBuffer.writeln(httpFunction.build());
-      } catch (e, stackTrace) {
-        print(
-          "WARNING: Skipping function ${httpFunction.method.name} ${httpFunction.path} due to error: $e\n"
-          "  Error: $e\n"
-          "  Stack Trace: $stackTrace\n",
+    final httpMethods = httpFunctions
+        .map((function) => function.build())
+        .join('\n');
+    final functionImports = builtFunctionSpecs
+        .sortedBy((spec) => spec.importPath)
+        .map(
+          (spec) =>
+              "import '${spec.importPath}' as ${spec.prefix} show ${spec.functionNames.join(', ')};",
         );
-      }
-    }
 
     final tree = TreeNode();
     for (final spec in builtFunctionSpecs) {
       var root = tree;
-      for (final part in spec.parts.getRange(0, spec.parts.length - 1)) {
-        final node = root.children.putIfAbsent(part, () => TreeNode());
+      for (final part in spec.parts) {
+        final node = root.children.putIfAbsent(part.camelCase, TreeNode.new);
         if (node is! TreeNode) {
           throw StateError(
             "Unable to build API: A function cannot have the same name as a folder. Found both a folder and a function named '$part'. Example conflict: 'api/foo/anotherQuery1.dart' (folder) and 'api/foo.dart' (file).",
@@ -224,21 +206,26 @@ class ${tableName.pascalCase}Id  implements TableId {
         }
         root = node;
       }
-      root.children.putIfAbsent(spec.parts.last, () => LeafNode(spec));
+      final name = spec.function.functionName;
+      if (root.children.containsKey(name)) {
+        throw StateError(
+          'Duplicate Dart API member $name in ${spec.parts.join('/')}',
+        );
+      }
+      root.children[name] = LeafNode(spec);
     }
 
     // Create the client.dart file
     context.outputs[path.join("client.dart")] =
         """
-// ignore_for_file: type=lint, unused_import, unnecessary_question_mark, dead_code
-// ignore_for_file: unused_element, unnecessary_cast, override_on_non_overriding_member
-// ignore_for_file: strict_raw_type, inference_failure_on_untyped_parameter, invalid_use_of_internal_member
-import 'package:convex_dart/src/convex_dart_for_generated_code.dart'
-    as internal;
-import 'package:http/http.dart' as \$http;
 import 'dart:async';
-import 'dart:convert' as \$convert;
-${builtFunctionSpecs.map((spec) => "import '${spec.importPath}' as ${spec.prefix} show ${spec.functionNames.join(",")};").join("\n")}
+${httpFunctions.any((function) => function.acceptsBody) ? "import 'dart:convert';" : ''}
+
+import 'package:convex_dart/convex_dart_for_generated_code.dart' as internal;
+${httpFunctions.isNotEmpty ? "import 'package:http/http.dart' as http;" : ''}
+
+${functionImports.join('\n')}
+
 class ConvexClient {
   /// Initializes the ConvexClient singleton instance. Calling this method more than once will have no effect.
   /// 
@@ -251,7 +238,7 @@ class ConvexClient {
   /// [onStateChange] is a callback that will be called when the WebSocket state changes.
   static Future<void> init({required bool logging, FutureOr<void> Function(internal.WebSocketState)? onStateChange}) async {
     await internal.InternalConvexClient.init(
-      deploymentUrl: "$url",
+      deploymentUrl: ${_dartString(url)},
       logging: logging,
       onStateChange: onStateChange,
     );
@@ -290,29 +277,33 @@ class ConvexClient {
     );
   }
 
-  static final String httpUrl = "${url.replaceAll(RegExp(r'\.cloud$'), '.site')}";
+  static const String httpUrl = ${_dartString(url.replaceAll(RegExp(r'\.cloud$'), '.site'))};
 
-  $httpFunctionsBuffer
+  $httpMethods
 
 }
 
 
-${tree.children.isNotEmpty ? "final api = ${tree.build()};" : ""}
+${tree.children.isNotEmpty ? "const api = ${tree.build()};" : ""}
     """;
   }
 
   void _buildLiterals(ClientBuildContext context) {
-    final literalsBuffer = StringBuffer("""
-// ignore_for_file: type=lint, unused_import, unnecessary_question_mark, dead_code
-// ignore_for_file: unused_element, unnecessary_cast, override_on_non_overriding_member
-// ignore_for_file: strict_raw_type, inference_raw_type, inference_failure_on_untyped_parameter, invalid_use_of_internal_member
-import "package:convex_dart/src/convex_dart_for_generated_code.dart";
-""");
+    final literalsBuffer = StringBuffer();
+    if (context.enums.isNotEmpty || context.literals.isNotEmpty) {
+      literalsBuffer.writeln(_generatedCodeImport);
+    }
 
     for (final $enum in context.enums) {
       literalsBuffer.writeln($enum.enumCode(context));
     }
+    final literalNames = <String>{};
     for (final literal in context.literals) {
+      if (!literalNames.add(literal.literalTypeName)) {
+        throw StateError(
+          'Multiple Convex literals generate ${literal.literalTypeName}',
+        );
+      }
       literalsBuffer.writeln(literal._literalCode);
     }
     context.outputs[path.join("literals.dart")] = literalsBuffer.toString();
@@ -330,7 +321,7 @@ class TreeNode extends BaseNode {
     for (final child in children.entries) {
       switch (child.value) {
         case TreeNode treeNode:
-          buffer.write("${child.key.camelCase}: ${treeNode.build()},\n");
+          buffer.write("${child.key}: ${treeNode.build()},\n");
 
         case LeafNode(:final function):
           buffer.write(
@@ -412,59 +403,29 @@ class HttpFunctionSpec extends BaseFunctionSpec with HttpFunctionSpecMappable {
     return value is Map && value['functionType'] == 'HttpAction';
   }
 
+  bool get acceptsBody =>
+      method != HttpMethod.GET && method != HttpMethod.OPTIONS;
+
   String build() {
     if (method == HttpMethod.OPTIONS) {
       throw StateError("OPTIONS requests are not supported");
     }
-    final buffer = StringBuffer("static Future<\$http.Response> ");
-    final hasSuffix = path.endsWith("*");
-    final pathWithoutSuffix = path.replaceAll(RegExp(r"\*$"), "");
-
-    String methodName = method.name.camelCase + stringToDart(path).pascalCase;
-    buffer.write("$methodName({Map<String, String>? headers,");
-    if (hasSuffix) {
-      buffer.write("String suffix = '',");
-    }
-    switch (method) {
-      case HttpMethod.POST ||
-          HttpMethod.PUT ||
-          HttpMethod.DELETE ||
-          HttpMethod.PATCH:
-        buffer.write("Object? body, \$convert.Encoding? encoding,");
-      default:
-    }
-    buffer.writeln("}){");
-    buffer.writeln(
-      """final uri = Uri.parse(httpUrl + r'$pathWithoutSuffix' ${hasSuffix ? "+ suffix" : ""});""",
-    );
-    buffer.writeln("return \$http.");
-    switch (method) {
-      case HttpMethod.GET:
-        buffer.write("get(");
-      case HttpMethod.POST:
-        buffer.write("post(");
-      case HttpMethod.PUT:
-        buffer.write("put(");
-      case HttpMethod.DELETE:
-        buffer.write("delete(");
-      case HttpMethod.PATCH:
-        buffer.write("patch(");
-      case HttpMethod.OPTIONS:
-        throw StateError("Unreachable Area");
-    }
-    buffer.write("uri,headers:headers,");
-    switch (method) {
-      case HttpMethod.POST ||
-          HttpMethod.PUT ||
-          HttpMethod.DELETE ||
-          HttpMethod.PATCH:
-        buffer.write("body:body,encoding:encoding,");
-      default:
-    }
-    buffer.write(");");
-
-    buffer.write("}");
-    return buffer.toString();
+    final hasSuffix = path.endsWith('*');
+    final route = hasSuffix ? path.substring(0, path.length - 1) : path;
+    final verb = method.name.toLowerCase();
+    final methodName = verb + stringToDart(path).pascalCase;
+    final quotedRoute = _dartString(route);
+    final escapedRoute = quotedRoute.substring(1, quotedRoute.length - 1);
+    return '''
+static Future<http.Response> $methodName({
+  Map<String, String>? headers,
+  ${hasSuffix ? "String suffix = ''," : ''}
+  ${acceptsBody ? 'Object? body, Encoding? encoding,' : ''}
+}) {
+  final uri = Uri.parse("\$httpUrl$escapedRoute${hasSuffix ? r'$suffix' : ''}");
+  return http.$verb(uri, headers: headers, ${acceptsBody ? 'body: body, encoding: encoding,' : ''});
+}
+''';
   }
 }
 
@@ -489,12 +450,13 @@ class FunctionSpec extends BaseFunctionSpec with FunctionSpecMappable {
     return value is Map && value['functionType'] != 'HttpAction';
   }
 
-  List<String> get pathParts {
-    final parts = convexFunctionIdentifier.split(":").first.split("/");
-    parts.add("${convexFunctionIdentifier.split(":").last}.dart");
+  List<String> get moduleParts =>
+      convexFunctionIdentifier.split(':').first.split('/');
 
-    return parts;
-  }
+  List<String> get pathParts => [
+    ...moduleParts.map(_fileSegment),
+    '${_fileSegment(functionName)}.dart',
+  ];
 
   String get functionName {
     return identifier.split(":").last;
@@ -534,15 +496,7 @@ class FunctionSpec extends BaseFunctionSpec with FunctionSpecMappable {
       (index) => "..",
     ).join("/");
 
-    context.headerBuffer.write("""
-// ignore_for_file: type=lint, unused_import, unnecessary_question_mark, dead_code, dead_null_aware_expression
-// ignore_for_file: unused_element, unnecessary_cast, override_on_non_overriding_member
-// ignore_for_file: strict_raw_type, inference_failure_on_untyped_parameter, invalid_use_of_internal_member
-import "package:convex_dart/src/convex_dart_for_generated_code.dart";
-import "dart:typed_data";
-import "$importPathPrefix/schema.dart";
-import "$importPathPrefix/literals.dart";
-""");
+    context.headerBuffer.writeln(_generatedCodeImport);
 
     switch (args) {
       case JsAny():
@@ -566,7 +520,7 @@ import "$importPathPrefix/literals.dart";
       "typedef $returnsTypeName = ${returnsObject.dartType(context)};",
     );
 
-    final opperationType = switch (functionType) {
+    final operationType = switch (functionType) {
       "Query" => "query",
       "Mutation" => "mutation",
       "Action" => "action",
@@ -579,9 +533,8 @@ Future<$returnsTypeName> $functionName(${argsTypeName != null ? "$argsTypeName a
       String() => "final serializedArgs = $serializeMethodName(args);",
       null => "final serializedArgs = $serializeMethodName(null);",
     }}
-  final response = await InternalConvexClient.instance.$opperationType(name: '$convexFunctionIdentifier', args: serializedArgs);
-  final deserializedResponse = $deserializeMethodName(response);
-  return deserializedResponse;
+  final response = await InternalConvexClient.instance.$operationType(name: ${_dartString(convexFunctionIdentifier)}, args: serializedArgs);
+  return $deserializeMethodName(response);
 }
 ''');
 
@@ -593,7 +546,7 @@ Stream<$returnsTypeName> ${functionName}Stream(${argsTypeName != null ? "$argsTy
         null => "final serializedArgs = $serializeMethodName(null);",
       }}
   return InternalConvexClient.instance.stream(
-    name: '$convexFunctionIdentifier', 
+    name: ${_dartString(convexFunctionIdentifier)},
     args: serializedArgs,
     decodeResult: $deserializeMethodName,
   );
@@ -601,20 +554,16 @@ Stream<$returnsTypeName> ${functionName}Stream(${argsTypeName != null ? "$argsTy
 """);
     }
 
-    String serializeCode;
-    if (args is JsAny) {
-      serializeCode = "{}";
-    } else {
-      context.resetTempNames();
-      serializeCode = args.serialize(context, "args", nullable: false);
-      // Remove the "encodeValue(" and ")"
-      serializeCode = serializeCode.substring(12, serializeCode.length - 1);
-    }
+    context.resetTempNames();
+    final serializeCode = switch (args) {
+      JsObject object => object.serializeFields(context, 'args'),
+      _ => 'const {}',
+    };
 
     context.resetTempNames();
     String deserializeCode = returns.deserialize(
       context,
-      "decodeValue(map)",
+      "value",
       nullable: false,
     );
     if (returns is! JsObject) {
@@ -624,16 +573,29 @@ Stream<$returnsTypeName> ${functionName}Stream(${argsTypeName != null ? "$argsTy
     context.functionBuffer.writeln("""
 @pragma("vm:prefer-inline")
 ConvexArgs $serializeMethodName(${argsTypeName ?? "void"} args) {
-  return encodeArgs($serializeCode);
+  return $serializeCode;
 }
 
 """);
     context.functionBuffer.writeln("""
 @pragma("vm:prefer-inline")
 $returnsTypeName $deserializeMethodName(ConvexValue map) {
+  ${returns is JsNull ? '' : 'final Object? value = decodeValue(map);'}
   return $deserializeCode;
 }
 """);
+
+    if (context.tables.isNotEmpty || context.usesLiterals) {
+      context.headerBuffer.writeln();
+      if (context.usesLiterals) {
+        context.headerBuffer.writeln(
+          "import '$importPathPrefix/literals.dart';",
+        );
+      }
+      if (context.tables.isNotEmpty) {
+        context.headerBuffer.writeln("import '$importPathPrefix/schema.dart';");
+      }
+    }
   }
 }
 
@@ -673,7 +635,7 @@ sealed class JsType with JsTypeMappable {
 class JsAny extends JsType with JsAnyMappable {
   const JsAny(super.type);
   @override
-  String dartType(FunctionBuildContext context) => 'dynamic';
+  String dartType(FunctionBuildContext context) => 'Object?';
   @override
   String serialize(
     FunctionBuildContext context,
@@ -686,9 +648,7 @@ class JsAny extends JsType with JsAnyMappable {
     FunctionBuildContext context,
     String name, {
     required bool nullable,
-  }) {
-    return "($name as dynamic)";
-  }
+  }) => name;
 }
 
 @MappableClass(discriminatorValue: 'boolean')
@@ -767,7 +727,7 @@ class JsNull extends JsType with JsNullMappable {
     FunctionBuildContext context,
     String name, {
     required bool nullable,
-  }) => "null";
+  }) => 'const ConvexValue.null_()';
   @override
   String deserialize(
     FunctionBuildContext context,
@@ -827,75 +787,69 @@ class JsLiteral extends JsType with JsLiteralMappable {
   final dynamic value;
   const JsLiteral(this.value, super.type);
 
-  /// The name of the class which we will generate for this literal
-  String get literalTypeName {
-    String buildValue = switch (value) {
+  String get literalIdentifier {
+    final name = switch (value) {
       int value => value.toDouble().toString(),
       _ => value.toString(),
     };
-    //Replace . with _ (1.0) and - with _ (-50)
-    buildValue = buildValue.replaceAll(".", "_").replaceAll("-", "_");
-    // Remove any other non-alphanumeric characters
-    buildValue = buildValue.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '');
-    // Append a dollar sign to the value
-    buildValue = "\$$buildValue";
-    return buildValue;
+    final identifier = name
+        .replaceAll(RegExp(r'[.-]'), '_')
+        .replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '');
+    return '\$$identifier';
   }
 
-  dynamic get literalValueCode {
-    // Ensure that this literal type can be encoded
-    if (value is! String &&
-        value is! int &&
-        value is! double &&
-        value is! bool &&
-        value != null) {
-      throw UnimplementedError(
-        "Unsupported literal type: ${value.runtimeType} for value: $value",
-      );
+  String get literalTypeName {
+    if (value is num) {
+      final number = literalValueCode
+          .replaceAll('-', 'Minus')
+          .replaceAll('+', 'Plus')
+          .replaceAll('.', 'Point');
+      return '\$Number$number';
     }
-
-    final dynamic valueString;
-    if (value is String) {
-      valueString = "'$value'";
-    } else if (value is int) {
-      // It is not possible to use a int literal at this time
-      // https://github.com/get-convex/convex-backend/issues/212
-      // This means that we can work around issue
-      // https://github.com/get-convex/convex-backend/issues/213
-      // by converting the int to a double
-      valueString = (value as int).toDouble();
-    } else {
-      valueString = value;
-    }
-    return valueString;
+    final identifier = literalIdentifier;
+    return identifier.contains('_') ? identifier.pascalCase : identifier;
   }
+
+  // Convex JSON numeric literals describe float64 values.
+  String get literalValueCode => switch (value) {
+    String value => _dartString(value),
+    int value => value.toDouble().toString(),
+    double() || bool() || null => value.toString(),
+    _ => throw UnsupportedError(
+      'Unsupported Convex literal: ${value.runtimeType}',
+    ),
+  };
+
+  String get literalValueType => switch (value) {
+    String() => 'String',
+    int() || double() => 'double',
+    bool() => 'bool',
+    null => 'Null',
+    _ => throw UnsupportedError(
+      'Unsupported Convex literal: ${value.runtimeType}',
+    ),
+  };
 
   // The code of the literal class
   String get _literalCode {
     return """
 
-class $literalTypeName implements Literal {
+class $literalTypeName implements Literal<$literalValueType> {
   const $literalTypeName();
-  const $literalTypeName.validate(dynamic value):assert(value == $literalValueCode, r"Value mismatch for $literalTypeName");
+  const $literalTypeName.validate(Object? value)
+    : assert(value == $literalValueCode, r"Value mismatch for $literalTypeName");
   
   @override
-  final value = $literalValueCode; 
+  $literalValueType get value => $literalValueCode;
 
   @override
-  bool operator ==(Object other) {
-    if (other is $literalTypeName) {
-      return value == other.value;
-    }
-    return false;
-  }
+  bool operator ==(Object other) => other is $literalTypeName;
 
   @override
   int get hashCode => value.hashCode;
 
   @override
-  String toString() {
-    return r"$literalTypeName($value)";
-  }
+  String toString() => ${_dartString('$literalTypeName($value)')};
 }
 """;
   }
@@ -903,6 +857,7 @@ class $literalTypeName implements Literal {
   @override
   String dartType(FunctionBuildContext context) {
     context.clientContext.literals.add(this);
+    context.usesLiterals = true;
     return literalTypeName;
   }
 
@@ -952,7 +907,8 @@ class _WrapperUnion extends _BaseUnion {
 
   @override
   String dartType(FunctionBuildContext context) {
-    return "${wrappedType.dartType(context)}${nullable ? "?" : ""}";
+    final type = wrappedType.dartType(context);
+    return nullable && !type.endsWith('?') ? '$type?' : type;
   }
 
   @override
@@ -990,11 +946,15 @@ class _LiteralsUnion extends _BaseUnion with Equatable {
   @override
   String dartType(FunctionBuildContext context) {
     context.clientContext.enums.add(this);
-    return "$enumName${nullable ? "?" : ""}";
+    context.usesLiterals = true;
+    return "${_registeredName(context)}${nullable ? "?" : ""}";
   }
 
+  String _registeredName(FunctionBuildContext context) =>
+      (context.clientContext.enums.lookup(this) ?? this).enumName;
+
   String get enumName {
-    return literals.map((e) => e.literalTypeName.pascalCase).join("");
+    return literals.map((e) => e.literalIdentifier.pascalCase).join("");
   }
 
   String enumCode(ClientBuildContext context) {
@@ -1004,28 +964,30 @@ class _LiteralsUnion extends _BaseUnion with Equatable {
     final enumBuffer = StringBuffer("enum $enumName {");
     for (final literal in literals) {
       enumBuffer.writeln(
-        "${literal.literalTypeName}Member(${literal.literalTypeName}()),",
+        "${literal.literalIdentifier}Member(${literal.literalTypeName}()),",
       );
     }
     enumBuffer.writeln(";");
+    // Dart const maps cannot use double keys.
+    final storage = literals.any((literal) => literal.value is num)
+        ? 'final'
+        : 'const';
     enumBuffer.writeln("""
 const $enumName(this.value);
-final Literal value;
-static final _map = {""");
+final Literal<Object?> value;
+
+static $storage _values = <Object?, $enumName>{""");
 
     for (final literal in literals) {
       enumBuffer.write(
-        "${literal.literalValueCode} : ${literal.literalTypeName}Member,",
+        "${literal.literalValueCode} : ${literal.literalIdentifier}Member,",
       );
     }
 
     enumBuffer.writeln("};");
     enumBuffer.writeln("""
-static $enumName fromValue(Object value) {
-  if (_map.containsKey(value)) {
-    return _map[value] as $enumName;
-  }
-  throw Exception(value.toString() + r" cannot be converted to a $enumName");
+static $enumName fromValue(Object? value) {
+  return _values[value] ?? (throw FormatException(r"Invalid value for $enumName", value));
 }
 """);
     enumBuffer.writeln("}");
@@ -1050,6 +1012,7 @@ static $enumName fromValue(Object value) {
     String name, {
     required bool nullable,
   }) {
+    final enumName = _registeredName(context);
     if (this.nullable || nullable) {
       return "$name == null ? null : $enumName.fromValue($name)";
     } else {
@@ -1082,12 +1045,13 @@ class _ObjectsUnion extends _BaseUnion {
     for (final type in types) {
       final argName = context.tempNames.next();
       ons.add(
-        "($argName) => ${type.serialize(context, argName, nullable: nullable)}",
+        "($argName) => ${type.serialize(context, argName, nullable: false)}",
       );
     }
     final dot = nullable ? "?." : ".";
 
-    return "encodeValue($name${dot}split(${ons.join(", ")}))";
+    final encoded = '$name${dot}split<ConvexValue>(${ons.join(', ')})';
+    return nullable ? '($encoded ?? const ConvexValue.null_())' : encoded;
   }
 
   @override
@@ -1096,32 +1060,29 @@ class _ObjectsUnion extends _BaseUnion {
     String name, {
     required bool nullable,
   }) {
-    nullable = nullable || this.nullable;
-    final dot = nullable ? "?." : ".";
-
-    String type =
+    final unionType =
         "Union${types.length}<${types.map((e) => e.dartType(context)).join(', ')}>";
-    final fnBuffer = StringBuffer();
-    for (final type in types) {
-      fnBuffer.writeln("""
-try{
-  return ${type.deserialize(context, name, nullable: nullable)};
-} catch(e){}
-""");
+    final valueName = context.tempNames.next();
+    final buffer = StringBuffer('($name).then(($valueName) {');
+    if (nullable || this.nullable) {
+      buffer.writeln('if ($valueName == null) { return null; }');
     }
-    if (nullable) {
-      fnBuffer.writeln("""
-if ($name == null){
-  return null;
+    for (final type in types) {
+      buffer.writeln("""
+try {
+  return $unionType(${type.deserialize(context, valueName, nullable: false)});
+} catch (error) {
+  if (error is! TypeError && error is! FormatException) {
+    rethrow;
+  }
 }
 """);
     }
-    fnBuffer.writeln("""
-throw Exception(($name${dot}toString() ?? "null") + r" cannot be deserialized into a $type");
+    buffer.writeln("""
+throw FormatException(r"Cannot deserialize value into $unionType", $valueName);
+})
 """);
-
-    type = """$type((){$fnBuffer}())""";
-    return type;
+    return buffer.toString();
   }
 }
 
@@ -1219,9 +1180,19 @@ class JsRecord extends JsType with JsRecordMappable {
     String name, {
     required bool nullable,
   }) {
-    final dot = nullable ? "?." : ".";
-    final argName = context.tempNames.next();
-    return "encodeValue({for (final $argName in $name${dot}entries) $argName${dot}key: encodeValue(${values.fieldType.serialize(context, "$argName${dot}value", nullable: nullable)})})";
+    final entry = context.tempNames.next();
+    final value = values.fieldType.serialize(
+      context,
+      '$entry.value',
+      nullable: false,
+    );
+    final record = context.tempNames.next();
+    final receiver = nullable ? record : name;
+    final mapped =
+        '{for (final $entry in $receiver.entries) $entry.key: $value}';
+    return nullable
+        ? 'encodeValue($name?.then(($record) => $mapped))'
+        : 'encodeValue($mapped)';
   }
 
   @override
@@ -1230,11 +1201,16 @@ class JsRecord extends JsType with JsRecordMappable {
     String name, {
     required bool nullable,
   }) {
-    final suffix = nullable ? "?" : "";
-    final dot = nullable ? "?." : ".";
+    final suffix = nullable ? '?' : '';
+    final dot = nullable ? '?.' : '.';
     final keyArgName = context.tempNames.next();
     final valueArgName = context.tempNames.next();
-    return "($name as IMap<String, dynamic>$suffix)${dot}map(($keyArgName, $valueArgName) => MapEntry( $keyArgName, ${values.fieldType.deserialize(context, valueArgName, nullable: nullable)}))";
+    final value = values.fieldType.deserialize(
+      context,
+      valueArgName,
+      nullable: false,
+    );
+    return '($name as IMap<String, Object?>$suffix)${dot}map(($keyArgName, $valueArgName) => MapEntry($keyArgName, $value))';
   }
 }
 
@@ -1242,9 +1218,6 @@ class JsRecord extends JsType with JsRecordMappable {
 class JsObject extends JsType with JsObjectMappable {
   final Map<String, JsField> value;
   const JsObject(this.value, super.type);
-
-  Iterable<MapEntry<String, JsField>> get optionalFields =>
-      value.entries.where((entry) => entry.value.optional);
 
   String safeDartKey(String name) {
     if (name.startsWith("_")) {
@@ -1275,21 +1248,32 @@ class JsObject extends JsType with JsObjectMappable {
     String name, {
     required bool nullable,
   }) {
-    final dot = nullable ? "?." : ".";
-    final buffer = StringBuffer("{");
+    if (nullable) {
+      final record = context.tempNames.next();
+      return 'encodeValue($name?.then(($record) => ${serializeFields(context, record)}))';
+    }
+    return 'encodeValue(${serializeFields(context, name)})';
+  }
+
+  String serializeFields(FunctionBuildContext context, String record) {
+    final buffer = StringBuffer('{');
     for (final entry in value.entries) {
+      final key = _dartString(entry.key);
+      final field = '$record.${safeDartKey(entry.key)}';
+      final type = entry.value.fieldType;
       if (entry.value.optional) {
+        final value = context.tempNames.next();
         buffer.write(
-          "if ($name$dot${safeDartKey(entry.key)}${dot}isDefined) '${entry.key}': ${entry.value.fieldType.serialize(context, "$name$dot${safeDartKey(entry.key)}${dot}asDefined()${dot}value", nullable: nullable)},",
+          'if ($field case Defined(value: final $value)) $key: ${type.serialize(context, value, nullable: false)},',
         );
       } else {
         buffer.write(
-          "'${entry.key}': ${entry.value.fieldType.serialize(context, "$name$dot${safeDartKey(entry.key)}", nullable: nullable)},",
+          '$key: ${type.serialize(context, field, nullable: false)},',
         );
       }
     }
-    buffer.write("}");
-    return "encodeValue($buffer)";
+    buffer.write('}');
+    return buffer.toString();
   }
 
   @override
@@ -1302,17 +1286,25 @@ class JsObject extends JsType with JsObjectMappable {
     final dot = nullable ? "?." : ".";
     final argName = context.tempNames.next();
     final buffer = StringBuffer(
-      "($name as IMap<String, dynamic>$suffix)${dot}then(($argName) => (",
+      "($name as IMap<String, Object?>$suffix)${dot}then(($argName) => (",
     );
     for (final entry in value.entries) {
+      final key = _dartString(entry.key);
+      final field = safeDartKey(entry.key);
+      final type = entry.value.fieldType;
+      final decoded = type.deserialize(
+        context,
+        '$argName[$key]',
+        nullable: false,
+      );
       if (entry.value.optional) {
+        final typeName = type.dartType(context);
+        final constDefined = type is JsNull ? 'const ' : '';
         buffer.write(
-          "${safeDartKey(entry.key)}: $argName${dot}containsKey('${entry.key}') ? Defined<${entry.value.fieldType.dartType(context)}>(${entry.value.fieldType.deserialize(context, "$argName['${entry.key}']", nullable: false)}) : Undefined<${entry.value.fieldType.dartType(context)}>(),",
+          '$field: $argName.containsKey($key) ? ${constDefined}Defined<$typeName>($decoded) : const Undefined<$typeName>(),',
         );
       } else {
-        buffer.write(
-          "${safeDartKey(entry.key)}: ${entry.value.fieldType.deserialize(context, "$argName['${entry.key}']", nullable: false)},",
-        );
+        buffer.write('$field: $decoded,');
       }
     }
     buffer.write("))");
@@ -1337,7 +1329,7 @@ class JsArray extends JsType with JsArrayMappable {
   }) {
     final dot = nullable ? "?." : ".";
     final argName = context.tempNames.next();
-    return "encodeValue($name${dot}map(($argName) => ${value.serialize(context, argName, nullable: nullable)})${dot}toIList())";
+    return "encodeValue($name${dot}map(($argName) => ${value.serialize(context, argName, nullable: false)}).toIList())";
   }
 
   @override
@@ -1348,8 +1340,8 @@ class JsArray extends JsType with JsArrayMappable {
   }) {
     final suffix = nullable ? "?" : "";
     final dot = nullable ? "?." : ".";
-    final randName = context.tempNames.next();
-    return "($name as IList<dynamic>$suffix)${dot}map(($randName) => ${value.deserialize(context, randName, nullable: nullable)})${dot}toIList()";
+    final argName = context.tempNames.next();
+    return "($name as IList<Object?>$suffix)${dot}map(($argName) => ${value.deserialize(context, argName, nullable: false)}).toIList()";
   }
 }
 
@@ -1363,6 +1355,7 @@ class ConvexId extends JsType with ConvexIdMappable {
   @override
   String dartType(FunctionBuildContext context) {
     context.clientContext.tables.add(tableName);
+    context.tables.add(tableName);
     return typeName;
   }
 

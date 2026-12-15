@@ -7,4 +7,5 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+    - cargokit/build_tool/**
 include: package:lints/recommended.yaml
