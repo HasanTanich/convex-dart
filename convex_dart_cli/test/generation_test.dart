@@ -52,11 +52,11 @@ void main() {
           'client.dart',
           'schema.dart',
           'literals.dart',
-          'functions/tasks/listTasks.dart',
-          'functions/tasks/findTasks.dart',
+          'functions/tasks/list_tasks.dart',
+          'functions/tasks/find_tasks.dart',
         ]),
       );
-      expect(paths, isNot(contains('functions/tasks/internalTasks.dart')));
+      expect(paths, isNot(contains('functions/tasks/internal_tasks.dart')));
       expect(context.outputs['client.dart'], contains('listTasksStream'));
       expect(context.outputs['client.dart'], contains(r'get$health'));
       // Equal unions decoded for different functions must share one generated enum.

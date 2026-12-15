@@ -1,18 +1,19 @@
 import 'dart:typed_data';
 
-import 'package:convex_dart/src/convex_dart_for_generated_code.dart';
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 
+import 'bytes.dart';
 import 'convex_value.dart';
+import 'literal.dart';
+import 'schema.dart';
 
 ConvexArgs encodeArgs(Map<String, ConvexValue> value) {
   return value;
 }
 
-ConvexValue encodeValue(dynamic value) {
-  if (value is ConvexValue) {
-    return value;
-  }
+ConvexValue encodeValue(Object? value) {
   return switch (value) {
+    ConvexValue value => value,
     null => const ConvexValue.null_(),
     BigInt i => ConvexValue.int64(i.toInt()),
     int i => ConvexValue.int64(i),
@@ -31,7 +32,8 @@ ConvexValue encodeValue(dynamic value) {
       map.map((k, v) => MapEntry(k, encodeValue(v))),
     ),
     TableId id => ConvexValue.string(id.name),
-    Literal literal => switch (literal.value) {
+    Literal<Object?> literal => switch (literal.value) {
+      null => const ConvexValue.null_(),
       String s => ConvexValue.string(s),
       int i => ConvexValue.int64(i),
       double d => ConvexValue.float64(d),

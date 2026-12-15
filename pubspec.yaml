@@ -8,7 +8,6 @@ environment:
 workspace:
   - convex_dart
   - convex_dart_cli
-  - example
 
 dev_dependencies:
   melos: ^8.10.1

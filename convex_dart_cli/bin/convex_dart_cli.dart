@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:config/config.dart';
 import 'package:path/path.dart' as path;
 import 'package:convex_dart_cli/src/types.dart';
@@ -59,8 +60,13 @@ class GenerateCommand extends BetterCommand<CliOptions, int> {
     }
     final jsPackageManager = config.value(CliOptions.jsPackageManager);
     return (
-      jsPackageManager.executableRunCommand,
-      ["convex", "function-spec", ...?convexSpecArgs],
+      jsPackageManager.executable,
+      [
+        ...jsPackageManager.runArguments,
+        "convex",
+        "function-spec",
+        ...?convexSpecArgs,
+      ],
     );
   }
 
@@ -73,7 +79,6 @@ class GenerateCommand extends BetterCommand<CliOptions, int> {
     final workingDirectory = config.value(CliOptions.jsRoot);
     final outputDir = config.value(CliOptions.outputDir);
     final publicSerialize = config.value(CliOptions.publicSerialize);
-    final npmPackageManager = config.value(CliOptions.jsPackageManager);
     return _lockedTask.run((state) async {
       if (debounce > Duration.zero) {
         await state.wait(() => Future.delayed(debounce));
@@ -106,7 +111,7 @@ class GenerateCommand extends BetterCommand<CliOptions, int> {
         );
         logger.info(
           "Troubleshooting tips:\n"
-          "  1. Ensure convex is installed and available in the PATH. Test that `${npmPackageManager.executableRunCommand} convex --version` works.\n"
+          "  1. Ensure Convex is installed in the JS project and the package manager is on PATH.\n"
           "  2. Check that $workingDirectory contains a valid JS/TS project.\n"
           "  3. Verify your convex deployment is accessible\n"
           "  4. Run '$command ${args.join(" ")}' manually to see detailed errors",
@@ -140,47 +145,8 @@ class GenerateCommand extends BetterCommand<CliOptions, int> {
         'Generating client from spec to directory: ${outputDir.path}',
       );
       final context = ClientBuildContext();
-      spec.build(context, publicSerialize: publicSerialize);
-      logger.info("Cleaning output directory: ${outputDir.path}");
-      await state.wait(() => _wipeDartFiles(outputDir));
-
-      final tasks = <String, String>{};
-      for (final entry in context.outputs.entries) {
-        final filePath = path.join(outputDir.path, entry.key);
-        tasks[filePath] = entry.value;
-      }
-
-      logger.info('Generating ${tasks.length} Dart files...');
-      logger.debug(
-        'File breakdown:\n${tasks.keys.map((k) => '  - ${path.relative(k, from: outputDir.path)}').join('\n')}',
-      );
-
-      /// Create a list of tasks to create the files
-      final createTasks = <Future<void>>[];
-      for (final entry in tasks.entries) {
-        final file = File(entry.key);
-        logger.debug(
-          'Creating file structure: ${path.relative(entry.key, from: outputDir.path)}',
-        );
-        createTasks.add(file.create(recursive: true));
-      }
-      await state.wait(() => Future.wait(createTasks));
-      logger.debug('File structure created for ${tasks.length} files');
-
-      /// Create a list of tasks to write the files
-      final writeTasks = <Future<void>>[];
-      for (final entry in tasks.entries) {
-        final file = File(entry.key);
-        final relativePath = path.relative(entry.key, from: outputDir.path);
-        final contentSize = entry.value.length;
-        logger.debug('Writing $contentSize characters to: $relativePath');
-        writeTasks.add(file.writeAsString(entry.value));
-      }
-      await state.wait(() => Future.wait(writeTasks));
-      logger.info(
-        'Successfully wrote ${tasks.length} files',
-        type: TextLogType.success,
-      );
+      await spec.build(context, publicSerialize: publicSerialize);
+      await state.wait(() => _writeOutputs(outputDir, context.outputs));
       if (watchMode) {
         logger.info(
           "Dart client generated successfully! "
@@ -241,58 +207,56 @@ class GenerateCommand extends BetterCommand<CliOptions, int> {
     }
   }
 
-  Future<void> _wipeDartFiles(Directory dir) async {
-    if (!await dir.exists()) {
-      logger.debug('Directory ${dir.path} does not exist, skipping cleanup');
-      return;
-    }
-
-    int deletedCount = 0;
-    final List<String> deletedFiles = [];
-
-    await for (final file in dir.list(recursive: true)) {
-      if (file is File && file.path.endsWith(".dart")) {
-        final relativePath = path.relative(file.path, from: dir.path);
-        logger.debug('Removing existing file: $relativePath');
-        await file.delete();
-        deletedCount++;
-        deletedFiles.add(relativePath);
+  Future<void> _writeOutputs(
+    Directory outputDir,
+    Map<String, String> outputs,
+  ) async {
+    final root = path.normalize(path.absolute(outputDir.path));
+    final generated = {
+      for (final entry in outputs.entries)
+        path.join(root, entry.key): entry.value,
+    };
+    final generatedPaths = generated.keys.map(path.canonicalize).toSet();
+    final stale = <File>[];
+    if (await outputDir.exists()) {
+      await for (final entity in Directory(
+        root,
+      ).list(recursive: true, followLinks: false)) {
+        if (entity is Link &&
+            generated.keys.any(
+              (file) =>
+                  path.equals(file, entity.path) ||
+                  path.isWithin(entity.path, file),
+            )) {
+          throw FileSystemException(
+            'Generated path crosses a symbolic link',
+            entity.path,
+          );
+        }
+        if (entity is File &&
+            entity.path.endsWith('.dart') &&
+            !generatedPaths.contains(path.canonicalize(entity.path))) {
+          stale.add(entity);
+        }
       }
     }
 
-    if (deletedCount > 0) {
-      logger.info('Cleaned up $deletedCount existing Dart files');
-      logger.debug(
-        'Deleted files:\n${deletedFiles.map((f) => '  - $f').join('\n')}',
-      );
-    } else {
-      logger.debug('No existing Dart files found to clean up');
-    }
-    _removeEmptyDirectories(dir, preserveRoot: true);
-  }
-
-  /// Recursively removes all empty directories inside the given [directory].
-  /// The root [directory] itself is not removed, even if it becomes empty.
-  void _removeEmptyDirectories(
-    Directory directory, {
-    bool preserveRoot = false,
-  }) {
-    // Recurse into subdirectories first (post-order traversal)
-    for (final entity in directory.listSync()) {
-      if (entity is Directory) {
-        _removeEmptyDirectories(entity);
+    var written = 0;
+    for (final entry in generated.entries) {
+      final file = File(entry.key);
+      if (await file.exists() && await file.readAsString() == entry.value) {
+        continue;
       }
+      await file.parent.create(recursive: true);
+      await file.writeAsString(entry.value);
+      written++;
     }
-
-    // After processing subdirectories, check if the current directory is empty
-    if (!preserveRoot && directory.listSync().isEmpty) {
-      try {
-        directory.deleteSync();
-        logger.debug('Removed empty directory: ${directory.path}');
-      } catch (e) {
-        logger.error('Failed to remove ${directory.path}: $e');
-      }
+    for (final file in stale) {
+      await file.delete();
     }
+    logger.info(
+      'Updated $written of ${generated.length} Dart files and removed ${stale.length} stale files',
+    );
   }
 
   @override
@@ -315,7 +279,7 @@ class GenerateCommand extends BetterCommand<CliOptions, int> {
           "Watching ${watchDirectory.path} for changes...",
           type: TextLogType.init,
         );
-        await buildDartClient(config, debounce: Duration.zero, watchMode: true);
+        await _rebuildAfterChange(config, debounce: Duration.zero);
         watcher.events.listen((event) {
           if (!{
             '.cjs',
@@ -330,11 +294,7 @@ class GenerateCommand extends BetterCommand<CliOptions, int> {
             return;
           }
           logger.debug("Detected ${event.type} event: ${event.path}");
-          buildDartClient(
-            config,
-            debounce: const Duration(milliseconds: 300),
-            watchMode: true,
-          ).ignore();
+          unawaited(_rebuildAfterChange(config));
         });
         return 0;
       }
@@ -343,17 +303,34 @@ class GenerateCommand extends BetterCommand<CliOptions, int> {
       return 1;
     }
   }
+
+  Future<void> _rebuildAfterChange(
+    Configuration<CliOptions> config, {
+    Duration debounce = const Duration(milliseconds: 300),
+  }) async {
+    try {
+      await buildDartClient(config, debounce: debounce, watchMode: true);
+    } on CancelledException {
+      return;
+    } catch (error, stackTrace) {
+      logger.error(
+        'Dart client generation failed: $error',
+        stackTrace: stackTrace,
+      );
+    }
+  }
 }
 
 enum JsPackageManager {
   npm('npx'),
   bun('bunx'),
-  pnpm('pnpx'),
-  yarn('yarn dlx');
+  pnpm('pnpm', ['exec']),
+  yarn('yarn', ['dlx']);
 
-  const JsPackageManager(this.executableRunCommand);
+  const JsPackageManager(this.executable, [this.runArguments = const []]);
 
-  final String executableRunCommand;
+  final String executable;
+  final List<String> runArguments;
 }
 
 Directory _defaultJsRoot() {
@@ -383,8 +360,7 @@ enum CliOptions<V> implements OptionDefinition<V> {
     DirOption(
       argName: 'watch',
       argAbbrev: 'w',
-      helpText:
-          'The Convex directory inside the JS/TypeScript project whcih will be monitored for changes. When changes are detected, the Dart client will be regenerated.',
+      helpText: 'The Convex directory to watch for changes that trigger regeneration.',
       fromCustom: _defaultWatchDirectory,
       mode: PathExistMode.mustExist,
     ),
@@ -403,8 +379,7 @@ enum CliOptions<V> implements OptionDefinition<V> {
       enumParser: EnumParser(JsPackageManager.values),
       argName: 'js-package-manager',
       argAbbrev: 'p',
-      helpText:
-          'The package manager used to run convex function-spec. Defaults to npm.',
+      helpText: 'The package manager used to run convex function-spec. Defaults to npm.',
       defaultsTo: JsPackageManager.npm,
       allowedValues: JsPackageManager.values,
     ),
@@ -412,8 +387,7 @@ enum CliOptions<V> implements OptionDefinition<V> {
   publicSerialize(
     FlagOption(
       argName: 'public-serialize',
-      helpText:
-          'Generate public deserialize and serialize helpers. Primarily used for tests.',
+      helpText: 'Generate public deserialize and serialize helpers. Primarily used for tests.',
       defaultsTo: false,
       hide: true,
     ),
@@ -422,15 +396,13 @@ enum CliOptions<V> implements OptionDefinition<V> {
     StringOption(
       argName: 'deployment',
       argAbbrev: 'd',
-      helpText:
-          'Convex deployment to inspect. Accepts a deployment name, dev, prod, local, a deployment reference, or project/team-qualified references.\nRun `convex function-spec --help` for more information on the available options.',
+      helpText: 'Convex deployment to inspect. Accepts a deployment name, dev, prod, local, a deployment reference, or project/team-qualified references.\nRun `convex function-spec --help` for more information on the available options.',
     ),
   ),
   once(
     FlagOption(
       argName: 'once',
-      helpText:
-          'Generate the Dart client once and exit instead of watching for changes.',
+      helpText: 'Generate the Dart client once and exit instead of watching for changes.',
       defaultsTo: false,
     ),
   );

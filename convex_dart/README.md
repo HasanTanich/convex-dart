@@ -63,7 +63,14 @@ To generate from a specific Convex deployment:
 dart run convex_dart_cli generate --deployment prod --once
 ```
 
-The generator shells out to `convex function-spec`, so your JS package manager needs to be able to run Convex. The default is `npx`; use `--js-package-manager pnpm`, `yarn`, or `bun` if needed.
+The generator shells out to `convex function-spec`. The default is `npx`.
+With `--js-package-manager pnpm`, it runs `pnpm exec convex` from the JavaScript project and uses the installed Convex CLI. Yarn and Bun are also supported.
+
+Generated function import paths use `snake_case`. Dart function names and Convex wire identifiers retain their original names. The generated files are formatted with Dart's formatter and use the consuming project's analyzer settings.
+
+Numeric literal wrapper classes use names such as `$Number1Point0`. Values declared with `v.any()` have the Dart type `Object?`.
+
+If your Convex app exposes HTTP actions, add `http` to your Flutter app's dependencies for the generated HTTP methods.
 
 ## Initialize Convex
 

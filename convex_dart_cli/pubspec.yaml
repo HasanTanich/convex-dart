@@ -16,7 +16,6 @@ dependencies:
   config: ^0.10.0
   cli_tools: ^0.14.0
   synchronized: ^3.6.1+1
-  cli_util: ^0.6.0
   locked_async: ^0.1.1
   equatable: ^3.0.0
   convex_dart:
